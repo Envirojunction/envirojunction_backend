@@ -2,12 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Job, JobDocument } from './schemas/jobs.schema';
+import { JobReport, JobReportDocument, JobReportStatus } from './schemas/job-report.schema';
 import { CreateJobsDto, GetJobsQueryDto } from './dto/create-jobs.dto';
+import { CreateJobReportDto } from './dto/create-job-report.dto';
 
 @Injectable()
 export class JobsService {
   constructor(
     @InjectModel(Job.name) private jobModel: Model<JobDocument>,
+    @InjectModel(JobReport.name) private jobReportModel: Model<JobReportDocument>,
   ) {}
 
   async create(createNewsDto: CreateJobsDto) {
@@ -109,5 +112,80 @@ export class JobsService {
 
   async count() {
     return await this.jobModel.countDocuments();
+  }
+
+  async createReport(
+    jobId: string,
+    createReportDto: CreateJobReportDto,
+    user?: { userId?: string; email?: string },
+    ipAddress?: string,
+  ) {
+    let jobTitle = createReportDto.jobTitle;
+    let jobCompany = createReportDto.jobCompany;
+    let jobLocation = createReportDto.jobLocation;
+
+    if (!jobTitle || !jobCompany) {
+      try {
+        const job = await this.jobModel.findById(jobId);
+        if (job) {
+          jobTitle = jobTitle || job.title;
+          jobCompany = jobCompany || job.organisation;
+          jobLocation = jobLocation || job.location;
+        }
+      } catch (_) {}
+    }
+
+    const report = await this.jobReportModel.create({
+      jobId: String(jobId),
+      jobTitle: jobTitle || undefined,
+      jobCompany: jobCompany || undefined,
+      jobLocation: jobLocation || undefined,
+      reason: createReportDto.reason,
+      details: createReportDto.details || '',
+      reportedByUserId: user?.userId || null,
+      reportedByUserEmail: user?.email || null,
+      ipAddress: ipAddress || null,
+      status: JobReportStatus.PENDING,
+    });
+
+    return {
+      success: true,
+      message: 'Report submitted successfully',
+      reportId: report._id,
+      report,
+    };
+  }
+
+  async getReports(query?: { jobId?: string; status?: string; page?: number; limit?: number }) {
+    const page = Number(query?.page) || 1;
+    const limit = Number(query?.limit) || 20;
+    const skip = (page - 1) * limit;
+
+    const filter: any = {};
+    if (query?.jobId) {
+      filter.jobId = String(query?.jobId);
+    }
+    if (query?.status) {
+      filter.status = query.status;
+    }
+
+    const [reports, total] = await Promise.all([
+      this.jobReportModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+      this.jobReportModel.countDocuments(filter),
+    ]);
+
+    return {
+      data: reports,
+      pagination: {
+        total,
+        page,
+        limit,
+        pages: Math.ceil(total / limit) || 1,
+      },
+    };
+  }
+
+  async getReportsByJobId(jobId: string) {
+    return await this.jobReportModel.find({ jobId: String(jobId) }).sort({ createdAt: -1 });
   }
 }

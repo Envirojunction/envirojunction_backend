@@ -2,12 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User, UserDocument } from './schemas/user.schema';
+import { Job, JobDocument } from '../jobs/schemas/jobs.schema';
 import { UpdateUserProfileDto } from './dto/update-user-profile.dto';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectModel(User.name) private userModel: Model<UserDocument>,
+    @InjectModel(Job.name) private jobModel: Model<JobDocument>,
   ) {}
 
   async findById(id: string) {
@@ -244,6 +246,87 @@ export class UsersService {
     return {
       followedOrganisations: followedIds,
       organisations: orgs,
+    };
+  }
+
+  async saveJob(userId: string, jobId: string) {
+    const user = await this.userModel.findByIdAndUpdate(
+      userId,
+      { $addToSet: { savedJobs: String(jobId) } },
+      { new: true },
+    );
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    return {
+      success: true,
+      isSaved: true,
+      jobId: String(jobId),
+      savedJobs: user.savedJobs || [],
+      message: 'Job bookmarked successfully',
+    };
+  }
+
+  async unsaveJob(userId: string, jobId: string) {
+    const user = await this.userModel.findByIdAndUpdate(
+      userId,
+      { $pull: { savedJobs: String(jobId) } },
+      { new: true },
+    );
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    return {
+      success: true,
+      isSaved: false,
+      jobId: String(jobId),
+      savedJobs: user.savedJobs || [],
+      message: 'Job removed from bookmarks',
+    };
+  }
+
+  async toggleSaveJob(userId: string, jobId: string) {
+    const user = await this.userModel.findById(userId);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    const isSaved = (user.savedJobs || []).some(
+      (id) => String(id) === String(jobId),
+    );
+    if (isSaved) {
+      return await this.unsaveJob(userId, jobId);
+    } else {
+      return await this.saveJob(userId, jobId);
+    }
+  }
+
+  async getSavedJobs(userId: string) {
+    const user = await this.userModel.findById(userId);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    const savedIds = user.savedJobs || [];
+    let jobs: any[] = [];
+    if (savedIds.length > 0) {
+      jobs = await this.jobModel.find({ _id: { $in: savedIds } });
+    }
+    return {
+      savedJobs: savedIds,
+      jobs,
+    };
+  }
+
+  async getSavedJobStatus(userId: string, jobId: string) {
+    const user = await this.userModel.findById(userId);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    const isSaved = (user.savedJobs || []).some(
+      (id) => String(id) === String(jobId),
+    );
+    return {
+      isSaved,
+      jobId: String(jobId),
     };
   }
 }

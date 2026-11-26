@@ -240,6 +240,12 @@ export class User {
   followers?: string[];
 
   @Prop({
+    type: [String],
+    default: [],
+  })
+  savedJobs?: string[];
+
+  @Prop({
     type: [EducationSchema],
     default: [],
   })

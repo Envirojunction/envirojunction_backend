@@ -257,4 +257,9 @@ export class UpdateUserProfileDto {
   @IsArray()
   @IsString({ each: true })
   followers?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  savedJobs?: string[];
 }

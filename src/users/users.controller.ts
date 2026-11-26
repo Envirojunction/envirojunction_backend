@@ -1,4 +1,4 @@
-import { Controller, Get, Post, UseGuards, Request, Param,
+import { Controller, Get, Post, Delete, UseGuards, Request, Param,
   Patch, Body, Query} from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -16,6 +16,48 @@ export class UsersController {
   @UseGuards(JwtAuthGuard)
   async getProfile(@Request() req: any) {
     return await this.usersService.findById(req.user.userId);
+  }
+
+  @Get('saved-jobs')
+  @UseGuards(JwtAuthGuard)
+  async getSavedJobs(@Request() req: any) {
+    return await this.usersService.getSavedJobs(req.user.userId);
+  }
+
+  @Get('saved-jobs/:jobId/status')
+  @UseGuards(JwtAuthGuard)
+  async getSavedJobStatus(
+    @Request() req: any,
+    @Param('jobId') jobId: string,
+  ) {
+    return await this.usersService.getSavedJobStatus(req.user.userId, jobId);
+  }
+
+  @Post('saved-jobs/:jobId')
+  @UseGuards(JwtAuthGuard)
+  async saveJob(
+    @Request() req: any,
+    @Param('jobId') jobId: string,
+  ) {
+    return await this.usersService.saveJob(req.user.userId, jobId);
+  }
+
+  @Delete('saved-jobs/:jobId')
+  @UseGuards(JwtAuthGuard)
+  async unsaveJob(
+    @Request() req: any,
+    @Param('jobId') jobId: string,
+  ) {
+    return await this.usersService.unsaveJob(req.user.userId, jobId);
+  }
+
+  @Post('toggle-saved-job/:jobId')
+  @UseGuards(JwtAuthGuard)
+  async toggleSavedJob(
+    @Request() req: any,
+    @Param('jobId') jobId: string,
+  ) {
+    return await this.usersService.toggleSaveJob(req.user.userId, jobId);
   }
 
   @Get('followed-organisations')
